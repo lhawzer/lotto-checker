@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lotto Checker Tests</title>
+<style>
+  body { font: 14px/1.4 system-ui, sans-serif; padding: 16px; background: #fff; color: #111; }
+  .pass { color: #0b6e4f; } .fail { color: #b3261e; font-weight: 700; }
+  pre { white-space: pre-wrap; margin: 0 0 6px 16px; color: #555; }
+</style>
+</head>
+<body>
+<h1>Logic tests</h1>
+<p id="summary">Running…</p>
+<div id="out"></div>
+<script type="module">
+import { checkLine, latestDraw, validateLine, ticketOutcome } from '../js/games.js';
+import { parseTicketText, parseResultsText, findDrawDate } from '../js/parse.js';
+
+const out = document.getElementById('out');
+let pass = 0, fail = 0;
+function eq(name, actual, expected) {
+  const a = JSON.stringify(actual), e = JSON.stringify(expected);
+  const ok = a === e;
+  ok ? pass++ : fail++;
+  const d = document.createElement('div');
+  d.className = ok ? 'pass' : 'fail';
+  d.textContent = `${ok ? '✓' : '✗'} ${name}`;
+  out.append(d);
+  if (!ok) { const p = document.createElement('pre'); p.textContent = `expected ${e}\nactual   ${a}`; out.append(p); }
+}
+
+// --- matching ---
+const W = [5, 12, 23, 34, 41, 52];
+eq('6/58 jackpot', checkLine('6/58', [52, 41, 34, 23, 12, 5], W).label, 'Jackpot');
+eq('6/58 four numbers', checkLine('6/58', [5, 12, 23, 34, 1, 2], W).status, 'win');
+eq('6/58 three numbers = 4th prize', checkLine('6/58', [5, 12, 23, 30, 1, 2], W).label, '4th prize (3 numbers)');
+eq('6/58 two numbers = lose', checkLine('6/58', [5, 12, 3, 30, 1, 2], W).status, 'lose');
+eq('6/58 hits mask', checkLine('6/58', [5, 1, 23, 2, 3, 4], W).hits, [true, false, true, false, false, false]);
+eq('3D straight', checkLine('3D', [4, 1, 7], [4, 1, 7]).label, 'Straight — exact order');
+eq('3D rambolito', checkLine('3D', [7, 1, 4], [4, 1, 7]).status, 'win');
+eq('3D lose', checkLine('3D', [7, 1, 5], [4, 1, 7]).status, 'lose');
+eq('2D straight', checkLine('2D', [12, 25], [12, 25]).status, 'win');
+eq('2D rambolito', checkLine('2D', [25, 12], [12, 25]).label.startsWith('Rambolito'), true);
+eq('6D jackpot', checkLine('6D', [1, 2, 3, 4, 5, 6], [1, 2, 3, 4, 5, 6]).status, 'win');
+eq('6D last 4 digits', checkLine('6D', [9, 9, 3, 4, 5, 6], [1, 2, 3, 4, 5, 6]).label.startsWith('Last 4'), true);
+eq('6D no match', checkLine('6D', [9, 9, 9, 9, 9, 0], [1, 2, 3, 4, 5, 6]).status, 'lose');
+eq('4D first 3', checkLine('4D', [1, 2, 3, 0], [1, 2, 3, 4]).label.startsWith('First 3'), true);
+
+// --- validation ---
+eq('valid line', validateLine('6/42', [1, 2, 3, 4, 5, 42]), null);
+eq('out of range', validateLine('6/42', [1, 2, 3, 4, 5, 43]), 'Each number must be from 1 to 42.');
+eq('duplicate', validateLine('6/42', [1, 2, 3, 4, 5, 5]), 'The same number appears twice.');
+eq('missing', validateLine('3D', [1, null, 3]), 'Enter all 3 digits.');
+
+// --- schedule (times in UTC; Manila = UTC+8) ---
+// Sat 2026-12-05 22:00 Manila → 6/55 (Mon/Wed/Sat) drew today
+eq('6/55 after draw', latestDraw('6/55', new Date('2026-12-05T14:00:00Z')), { date: '2026-12-05', time: '' });
+// Sat 2026-12-05 20:00 Manila → 6/55 latest is Wed 12-02
+eq('6/55 before draw', latestDraw('6/55', new Date('2026-12-05T12:00:00Z')), { date: '2026-12-02', time: '' });
+eq('dashed combo is not a date', findDrawDate('03-15-22-28-44-51'), null);
+eq('dash date with 4-digit year', findDrawDate('12-05-2026'), '2026-12-05');
+// Sat 2026-12-05 18:00 Manila → 3D latest is 5PM today
+eq('3D 5PM', latestDraw('3D', new Date('2026-12-05T10:00:00Z')), { date: '2026-12-05', time: '5PM' });
+eq('3D early morning → yesterday 9PM', latestDraw('3D', new Date('2026-12-05T01:00:00Z')), { date: '2026-12-04', time: '9PM' });
+
+// --- outcome ---
+const t = { game: '6/58', date: '2026-12-04', time: '', lines: [[5, 12, 23, 1, 2, 3], [1, 2, 3, 4, 6, 7]] };
+eq('pending without results', ticketOutcome(t, {}).status, 'pending');
+eq('win with results', ticketOutcome(t, { '6/58|2026-12-04|': { numbers: W } }).status, 'win');
+
+// --- dates ---
+eq('date: month name', findDrawDate('DRAW DATE: SAT DEC 05 2026'), '2026-12-05');
+eq('date: numeric MM/DD', findDrawDate('Draw: 12/05/2026'), '2026-12-05');
+eq('date: latest wins', findDrawDate('12/01/2026 10:31\nfoo\nDEC 04, 2026'), '2026-12-04');
+eq('date: day first', findDrawDate('05-DEC-26'), '2026-12-05');
+
+// --- ticket OCR text ---
+const ticket1 = `PCSO
+ULTRA LOTTO 6/58
+DRAW DATE: FRI DEC 04 2026
+A. 05 12 23 34 41 52
+B. 01 O7 15 22 38 47
+C. 0912 18 27 44 58
+P 72.00
+TRANS# 123456789012 12/03/2026 14:22`;
+eq('ticket 6/58', parseTicketText(ticket1), {
+  game: '6/58', date: '2026-12-04', time: null,
+  lines: [[5, 12, 23, 34, 41, 52], [1, 7, 15, 22, 38, 47], [9, 12, 18, 27, 44, 58]],
+});
+
+const ticket2 = `LOTTO 6/42
+DRAW: 12/05/2026
+A 03 11 19 25 33 40
+B 07 08 14 26 39 41 LP
+AMOUNT P48.00`;
+eq('ticket 6/42 with trailing marker', parseTicketText(ticket2).lines, [[3, 11, 19, 25, 33, 40], [7, 8, 14, 26, 39, 41]]);
+
+const ticket3 = `3D LOTTO SWERTRES
+DRAW DATE DEC 05 2026 9:00 PM
+A. 4 1 7 S
+B. 9 0 2 R`;
+eq('ticket 3D', parseTicketText(ticket3), { game: '3D', date: '2026-12-05', time: '9PM', lines: [[4, 1, 7], [9, 0, 2]] });
+
+const ticket4 = `6D LOTTO
+DRAW DATE: 12/05/2026
+A. 123456`;
+eq('ticket 6D', parseTicketText(ticket4).lines, [[1, 2, 3, 4, 5, 6]]);
+
+const ticket5 = `EZ2 2D LOTTO
+DEC 05 2026 2PM
+A. 12 25`;
+eq('ticket 2D', parseTicketText(ticket5), { game: '2D', date: '2026-12-05', time: '2PM', lines: [[12, 25]] });
+
+// --- results screenshot text ---
+const results1 = `LOTTO GAME COMBINATIONS DRAW DATE JACKPOT WINNERS
+Ultra Lotto 6/58 16-23-31-37-40-52 12/4/2026 49,500,000.00 0
+Grand Lotto 6/55 03-15-22-28-44-51 12/5/2026 29,700,000.00 0
+Superlotto 6/49 02-09-17-30-38-46 12/4/2026 15,840,000.00 0
+3D Lotto 9PM 4-1-7 12/5/2026 4,500.00 210
+2D Lotto 9PM 12-25 12/5/2026 4,000.00 95
+6D Lotto 1-2-3-4-5-6 12/5/2026 5,000,000.00 0`;
+eq('results table', parseResultsText(results1), [
+  { game: '6/58', numbers: [16, 23, 31, 37, 40, 52], date: '2026-12-04', time: '' },
+  { game: '6/55', numbers: [3, 15, 22, 28, 44, 51], date: '2026-12-05', time: '' },
+  { game: '6/49', numbers: [2, 9, 17, 30, 38, 46], date: '2026-12-04', time: '' },
+  { game: '3D', numbers: [4, 1, 7], date: '2026-12-05', time: '9PM' },
+  { game: '2D', numbers: [12, 25], date: '2026-12-05', time: '9PM' },
+  { game: '6D', numbers: [1, 2, 3, 4, 5, 6], date: '2026-12-05', time: '' },
+]);
+
+const results2 = `PCSO LOTTO RESULTS
+December 5, 2026
+GRAND LOTTO 6/55
+03 15 22 28 44 51
+LOTTO 6/42
+07 11 19 23 36 42`;
+eq('results infographic', parseResultsText(results2), [
+  { game: '6/55', numbers: [3, 15, 22, 28, 44, 51], date: '2026-12-05', time: '' },
+  { game: '6/42', numbers: [7, 11, 19, 23, 36, 42], date: '2026-12-05', time: '' },
+]);
+
+document.getElementById('summary').innerHTML = `<b class="${fail ? 'fail' : 'pass'}">${pass} passed, ${fail} failed</b>`;
+window.__testResult = { pass, fail };
+</script>
+</body>
+</html>

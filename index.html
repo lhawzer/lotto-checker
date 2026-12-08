@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Lotto Checker PH</title>
+  <meta name="description" content="Snap a photo of your Philippine lotto ticket and check it against the winning numbers.">
+  <meta name="theme-color" content="#0b6e4f">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Lotto Checker">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="icons/icon-192.png" alt="" width="28" height="28">
+      <h1>Lotto Checker PH</h1>
+    </div>
+    <button id="installBtn" class="chip-btn hidden" type="button">Install</button>
+  </header>
+
+  <main>
+    <!-- CHECK -->
+    <section id="view-check" class="view active" aria-labelledby="tab-check">
+      <div class="card hero" id="pickCard">
+        <h2>Check your ticket</h2>
+        <p class="muted">Take a clear, flat photo of the whole ticket. Your photo stays on this phone.</p>
+        <label class="btn primary big">
+          <input type="file" accept="image/*" capture="environment" id="ticketCamera" class="sr-only">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 7.2 6H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-3.2L15 4H9Zm3 4.5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9Zm0 2a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z"/></svg>
+          Take photo of ticket
+        </label>
+        <div class="row2">
+          <label class="btn">
+            <input type="file" accept="image/*" id="ticketGallery" class="sr-only">
+            Upload photo
+          </label>
+          <button class="btn" type="button" id="manualTicket">Type numbers</button>
+        </div>
+      </div>
+
+      <div class="card hidden" id="scanCard" aria-live="polite">
+        <div class="scan-row">
+          <img id="ticketPreview" alt="Your ticket photo">
+          <div class="scan-info">
+            <p id="scanMsg">Preparing scanner…</p>
+            <div class="progress"><div id="scanBar"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <form class="card hidden" id="ticketForm" novalidate>
+        <div class="form-head">
+          <h2>Confirm your ticket</h2>
+          <button type="button" class="link" id="cancelTicket">Cancel</button>
+        </div>
+        <p class="note" id="scanNote"></p>
+        <div class="fields">
+          <label class="field">Game
+            <select id="tGame"></select>
+          </label>
+          <label class="field">Draw date
+            <input type="date" id="tDate" required>
+          </label>
+          <label class="field hidden" id="tTimeWrap">Draw time
+            <select id="tTime"><option>2PM</option><option>5PM</option><option>9PM</option></select>
+          </label>
+        </div>
+        <p class="warn hidden" id="dayWarn"></p>
+        <div id="tLines" class="lines"></div>
+        <button type="button" class="btn small" id="addLine">+ Add line</button>
+        <p class="error hidden" id="ticketError" role="alert"></p>
+        <button type="submit" class="btn primary">Check ticket</button>
+        <details class="raw hidden" id="rawWrap"><summary>What the scanner read</summary><pre id="rawText"></pre></details>
+      </form>
+
+      <div id="outcome"></div>
+    </section>
+
+    <!-- RESULTS -->
+    <section id="view-results" class="view" aria-labelledby="tab-results">
+      <div class="card">
+        <h2>Winning numbers</h2>
+        <div class="auto-status" id="autoStatus">
+          <p id="autoStatusText" class="muted">Checking for the latest results…</p>
+          <button type="button" class="btn small" id="autoRefresh">Check now</button>
+        </div>
+      </div>
+      <div id="resultsList"></div>
+      <details class="card manual" id="manualResults">
+        <summary>Add a result yourself</summary>
+        <p class="muted">Only needed if a draw is missing. Results you add are replaced by the automatic ones when those arrive.</p>
+        <a class="btn" href="https://www.pcso.gov.ph/SearchLottoResult.aspx" target="_blank" rel="noopener">Open official PCSO results ↗</a>
+        <label class="btn">
+          <input type="file" accept="image/*" id="resultsScan" class="sr-only">
+          Scan a results screenshot
+        </label>
+        <div id="resultsScanStatus" class="hidden" aria-live="polite">
+          <p id="resultsScanMsg" class="muted"></p>
+          <div class="progress"><div id="resultsScanBar"></div></div>
+        </div>
+        <div id="resultsReview"></div>
+      <form id="resultForm" class="stack" novalidate>
+        <h3>Type the numbers</h3>
+        <div class="fields">
+          <label class="field">Game <select id="rGame"></select></label>
+          <label class="field">Draw date <input type="date" id="rDate" required></label>
+          <label class="field hidden" id="rTimeWrap">Draw time
+            <select id="rTime"><option>2PM</option><option>5PM</option><option>9PM</option></select>
+          </label>
+        </div>
+        <div id="rNumbers"></div>
+        <p class="error hidden" id="resultError" role="alert"></p>
+        <button type="submit" class="btn primary">Save result</button>
+      </form>
+      </details>
+      <p class="footnote">Not affiliated with PCSO. Always confirm wins with the official results and claim at a PCSO branch or authorized outlet. <button type="button" class="link" id="clearAll">Clear all data</button></p>
+    </section>
+
+    <!-- TICKETS -->
+    <section id="view-tickets" class="view" aria-labelledby="tab-tickets">
+      <div id="ticketsList"></div>
+    </section>
+  </main>
+
+  <nav class="tabbar" role="tablist">
+    <button role="tab" id="tab-check" data-view="check" aria-selected="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M7 12h10"/></svg>
+      Check
+    </button>
+    <button role="tab" id="tab-results" data-view="results" aria-selected="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="12" r="3"/><circle cx="17" cy="12" r="3"/><circle cx="12" cy="6" r="3"/><circle cx="12" cy="18" r="3"/></svg>
+      Results
+    </button>
+    <button role="tab" id="tab-tickets" data-view="tickets" aria-selected="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2a3 3 0 0 0 0 6v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2a3 3 0 0 0 0-6V7Z"/></svg>
+      My tickets <span id="pendingBadge" class="badge hidden"></span>
+    </button>
+  </nav>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
