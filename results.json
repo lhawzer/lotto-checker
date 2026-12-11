@@ -1,7 +1,64 @@
 {
- "updated": "2026-12-10T23:28:02+08:00",
+ "updated": "2026-12-11T23:56:39+08:00",
  "source": "GMA News Online",
  "results": [
+  {
+   "game": "3D",
+   "date": "2026-12-11",
+   "time": "9PM",
+   "numbers": [
+    7,
+    9,
+    6
+   ]
+  },
+  {
+   "game": "2D",
+   "date": "2026-12-11",
+   "time": "9PM",
+   "numbers": [
+    3,
+    8
+   ]
+  },
+  {
+   "game": "3D",
+   "date": "2026-12-11",
+   "time": "5PM",
+   "numbers": [
+    6,
+    4,
+    0
+   ]
+  },
+  {
+   "game": "2D",
+   "date": "2026-12-11",
+   "time": "5PM",
+   "numbers": [
+    31,
+    17
+   ]
+  },
+  {
+   "game": "3D",
+   "date": "2026-12-11",
+   "time": "2PM",
+   "numbers": [
+    3,
+    7,
+    1
+   ]
+  },
+  {
+   "game": "2D",
+   "date": "2026-12-11",
+   "time": "2PM",
+   "numbers": [
+    25,
+    11
+   ]
+  },
   {
    "game": "6D",
    "date": "2026-12-10",
