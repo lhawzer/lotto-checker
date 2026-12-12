@@ -1,9 +1,9 @@
 import {
   GAMES, GAME_ORDER, latestDraw, isDrawDay, drawDaysText, resultKey, validateLine,
-  ticketOutcome, formatDate, pad2,
-} from './games.js';
-import { parseTicketText, parseResultsText } from './parse.js';
-import { recognize, loadImage, thumbnail } from './ocr.js';
+  ticketOutcome, formatDate, pad2, nextDraw, TAX_THRESHOLD,
+} from './games.js?v=5';
+import { parseTicketText, parseResultsText } from './parse.js?v=5';
+import { recognize, loadImage, thumbnail } from './ocr.js?v=5';
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const LABELS = 'ABCDEFGHIJ';
@@ -57,6 +57,16 @@ function balls(gameId, nums, hits, cls = '') {
 
 function drawLabel(gameId, date, time) {
   return `${GAMES[gameId].name} · ${formatDate(date)}${time ? ' · ' + time : ''}`;
+}
+
+const peso = (n) => '₱' + Number(n).toLocaleString('en-PH', { maximumFractionDigits: 2 });
+
+// Text for one line's prize. result.jackpot is the real jackpot for that draw, when known.
+function prizeText(p, result) {
+  if (!p) return '';
+  if (p.kind === 'fixed') return peso(p.amount);
+  if (p.kind === 'pool') return `a share of ${peso(p.amount)}`;
+  return result && result.jackpot ? `${peso(result.jackpot)} jackpot` : `jackpot (at least ${peso(p.amount)})`;
 }
 
 function fillGameSelect(sel, value) {
@@ -340,12 +350,14 @@ function outcomeCard(ticket) {
     let title;
     let sub;
     if (o.status === 'win') {
-      const best = wins[0];
       title = '🎉 Winning ticket!';
-      sub = wins.length > 1 ? `${wins.length} winning lines. Best: ${best.label}.` : best.label + '.';
+      const fixedTotal = wins.filter((l) => l.prize.kind === 'fixed').reduce((t, l) => t + l.prize.amount, 0);
+      const parts = fixedTotal ? [peso(fixedTotal)] : [];
+      parts.push(...wins.filter((l) => l.prize.kind !== 'fixed').map((l) => prizeText(l.prize, o.result)));
+      sub = `You won ${parts.join(' plus ')}${wins.length > 1 ? ` (${wins.length} winning lines)` : ''}.`;
     } else if (o.status === 'maybe') {
       title = 'Possible prize';
-      sub = maybes[0].label + '. Check the prize table at a PCSO outlet.';
+      sub = `${peso(maybes[0].prize.amount)} if you played Rambolito on ${maybes.length > 1 ? 'those lines' : 'that line'}. Check your ticket for an "R".`;
     } else {
       title = 'No win this time';
       sub = 'None of your lines matched enough numbers.';
@@ -357,12 +369,20 @@ function outcomeCard(ticket) {
       el('div', {}, ticket.lines.map((nums, i) => {
         const r = o.lines[i];
         return el('div', { class: `result-line ${r.status}` },
-          el('div', { class: 'line-head' }, el('b', { text: `Line ${LABELS[i]}` }), el('span', { class: 'tag', text: r.label })),
+          el('div', { class: 'line-head' }, el('b', { text: `Line ${LABELS[i]}` }),
+            el('span', { class: 'tag', text: r.prize ? `${r.label} — ${prizeText(r.prize, o.result)}` : r.label })),
           balls(ticket.game, nums, r.hits));
       })),
     );
     if (o.status !== 'lose') {
-      card.append(el('p', { class: 'note', text: 'Prize amounts vary by game and draw. Keep your ticket safe — it’s your only proof — and confirm and claim at a PCSO branch or authorized lotto outlet.' }));
+      const prizes = o.lines.filter((l) => l.prize && l.status !== 'lose').map((l) => l.prize);
+      const big = prizes.some((p) => p.kind !== 'fixed' || p.amount > TAX_THRESHOLD);
+      const shared = prizes.some((p) => p.kind !== 'fixed');
+      const notes = [];
+      if (shared) notes.push('The jackpot and the 4- and 5-number prizes are a total for the draw, split equally among everyone who won that prize. Your share is announced by PCSO.');
+      if (big) notes.push('Prizes over ₱10,000 are taxed 20% and are claimed at a PCSO branch; smaller prizes can be claimed at any authorized lotto outlet.');
+      notes.push('Keep your ticket safe — it’s your only proof — and confirm the win with the official PCSO results.');
+      card.append(el('p', { class: 'note', text: notes.join(' ') }));
     }
   }
   card.append(el('div', { class: 'row2' },
@@ -556,7 +576,8 @@ function renderResults() {
         el('span', { class: 'title' },
           GAMES[r.game].name + (r.time ? ` · ${r.time}` : ''),
           r.source === 'auto' ? null : el('span', { class: 'src', text: 'added by you' })),
-        balls(r.game, r.numbers, null, 'winning')),
+        balls(r.game, r.numbers, null, 'winning'),
+        r.jackpot ? el('span', { class: 'meta', text: `Jackpot ${peso(r.jackpot)}` }) : null),
       r.source === 'auto' ? null : el('button', {
         type: 'button', class: 'icon-btn', 'aria-label': 'Delete result', text: '×',
         onclick: () => {
@@ -609,8 +630,9 @@ async function refreshAutoResults({ quiet = true } = {}) {
       if (!GAMES[r.game] || !Array.isArray(r.numbers) || validateLine(r.game, r.numbers)) continue;
       const key = resultKey(r.game, r.date, r.time);
       const cur = state.results[key];
-      if (cur && cur.source === 'auto' && cur.numbers.join() === r.numbers.join()) continue;
-      state.results[key] = { game: r.game, date: r.date, time: r.time || '', numbers: r.numbers, source: 'auto', savedAt: Date.now() };
+      const jp = typeof r.jackpot === 'number' && r.jackpot > 0 ? r.jackpot : null;
+      if (cur && cur.source === 'auto' && cur.numbers.join() === r.numbers.join() && (cur.jackpot || null) === jp) continue;
+      state.results[key] = { game: r.game, date: r.date, time: r.time || '', numbers: r.numbers, jackpot: jp, source: 'auto', savedAt: Date.now() };
       changed++;
     }
     state.auto = { updated: data.updated || null, source: data.source || '' };
@@ -651,6 +673,7 @@ function renderAutoStatus() {
 // Re-draw whatever is on screen after results change.
 function refreshViews() {
   renderAutoStatus();
+  renderUpcoming();
   const active = document.querySelector('.view.active').id;
   if (active === 'view-results') renderResults();
   if (active === 'view-tickets') renderTickets();
@@ -664,6 +687,50 @@ $('#autoRefresh').addEventListener('click', () => refreshAutoResults({ quiet: fa
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && Date.now() - auto.lastTry > 5 * 60 * 1000) refreshAutoResults();
 });
+
+// ---------- upcoming draws & reminders ----------
+const compactPeso = (n) => '₱' + new Intl.NumberFormat('en-PH', { notation: 'compact', maximumFractionDigits: 1 }).format(n);
+const reminderFile = (gameId, time) => `reminders/${gameId.replace('/', '-').toLowerCase()}${GAMES[gameId].times ? '-' + time.toLowerCase() : ''}.ics`;
+
+function dayLabel(date) {
+  const now = new Date();
+  const m = new Date(now.getTime() + (now.getTimezoneOffset() + 480) * 60000); // Manila wall clock
+  const iso = (x) => `${x.getFullYear()}-${pad2(x.getMonth() + 1)}-${pad2(x.getDate())}`;
+  const tmr = new Date(m);
+  tmr.setDate(tmr.getDate() + 1);
+  if (date === iso(m)) return 'Today';
+  if (date === iso(tmr)) return 'Tomorrow';
+  return formatDate(date).replace(/, \d{4}$/, '');
+}
+
+function lastJackpot(gameId) {
+  let best = null;
+  for (const r of Object.values(state.results)) {
+    if (r.game === gameId && r.jackpot && (!best || r.date > best.date)) best = r;
+  }
+  return best ? best.jackpot : null;
+}
+
+function renderUpcoming() {
+  const rows = GAME_ORDER.map((id) => {
+    const g = GAMES[id];
+    const nd = nextDraw(id);
+    const day = nd ? dayLabel(nd.date) : '';
+    const jp = lastJackpot(id);
+    const meta = [
+      el('span', { class: `meta when ${day === 'Today' ? 'soon' : ''}`, text: nd ? `Next draw: ${day} · ${nd.time}` : '' }),
+      jp ? el('span', { class: 'meta', text: `Last jackpot ${compactPeso(jp)}` }) : null,
+    ];
+    const remind = g.times
+      ? el('div', { class: 'remind', 'aria-label': `Remind me about ${g.name} draws` },
+        g.times.map((t) => el('a', { class: 'btn small', href: reminderFile(id, t), 'aria-label': `Remind me: ${g.name} ${t}`, text: t })))
+      : el('div', { class: 'remind' }, el('a', { class: 'btn small', href: reminderFile(id), 'aria-label': `Remind me: ${g.name}`, text: '🔔 Remind me' }));
+    return el('div', { class: 'draw-row' },
+      el('div', { class: 'grow' }, el('span', { class: 'title', text: g.name }), meta),
+      remind);
+  });
+  $('#upcomingList').replaceChildren(...rows);
+}
 
 // ---------- tickets ----------
 const STATUS_TEXT = { win: 'Winner', maybe: 'Possible prize', lose: 'No win', pending: 'Waiting for results' };
@@ -738,5 +805,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 // ---------- start ----------
 initResultForm();
 updateBadge();
+renderUpcoming();
+setInterval(renderUpcoming, 60 * 1000);
 refreshAutoResults();
 

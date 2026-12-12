@@ -11,13 +11,23 @@ Take a photo of the ticket, confirm the numbers it read, and see which lines won
   collects the results and publishes them with the app. When you open the app it downloads
   them, checks all your saved tickets, and tells you if one won. You can still type a result
   or scan a screenshot of one if a draw is missing.
+- **Prize amounts:** each winning line shows what it pays, using the PCSO prize table
+  effective February 1, 2026 (for example ₱100 for 3 numbers in 6/58, ₱4,500 for a Swertres
+  straight). The jackpot shown is the real amount for that draw. The 4- and 5-number prizes
+  are a total that's split among all of that draw's winners, so the app shows them as
+  "a share of ₱X".
+- **Draw reminders:** the home screen lists each game's next draw and last jackpot. **Remind
+  me** adds the game's draw schedule to your phone's calendar, with an alert 2 hours before
+  each draw.
 - **My tickets:** saves your tickets with their status (Winner, Possible prize, No win,
   Waiting for results).
 - Works offline after the first scan. Data is stored only on your phone.
 
 > Not affiliated with PCSO. Always confirm wins with the official results, and claim at a
-> PCSO branch or authorized outlet. The prize-tier labels for 6D and 4D partial matches are
-> marked "may qualify". Check the current PCSO prize table.
+> PCSO branch or authorized outlet. The prize table comes from a public guide
+> ([lottongayon.com](https://lottongayon.com/guides/lotto-prizes/)). If PCSO changes its
+> prizes, update `PRIZES` in `js/games.js`. Swertres/EZ2 "same numbers, different order"
+> only wins if you played Rambolito, so the app shows it as a possible prize.
 
 ## How automatic results work
 
@@ -102,9 +112,9 @@ before that command.)
 | `sw.js`, `manifest.webmanifest`, `icons/` | Install and offline support |
 | `scripts/fetch_results.py` | Collects results from GMA News and writes `results.json` |
 | `.github/workflows/update-results.yml` | Runs the collector after each draw and publishes the app |
-| `results.json` | The latest results (updated automatically) |
+| `results.json` | The latest results and jackpots (updated automatically) |
+| `scripts/make_reminders.py`, `reminders/` | Calendar files with each game's draw schedule |
 | `tests/index.html` | Logic tests in the browser |
 
 ## Ideas
-- Prize amounts per tier.
 - Push notifications on your phone when a saved ticket wins (needs a push service).

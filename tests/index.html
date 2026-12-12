@@ -15,7 +15,7 @@
 <p id="summary">Running…</p>
 <div id="out"></div>
 <script type="module">
-import { checkLine, latestDraw, validateLine, ticketOutcome } from '../js/games.js';
+import { checkLine, latestDraw, nextDraw, validateLine, ticketOutcome } from '../js/games.js';
 import { parseTicketText, parseResultsText, findDrawDate } from '../js/parse.js';
 
 const out = document.getElementById('out');
@@ -33,20 +33,30 @@ function eq(name, actual, expected) {
 
 // --- matching ---
 const W = [5, 12, 23, 34, 41, 52];
-eq('6/58 jackpot', checkLine('6/58', [52, 41, 34, 23, 12, 5], W).label, 'Jackpot');
+eq('6/58 jackpot', checkLine('6/58', [52, 41, 34, 23, 12, 5], W).prize, { kind: 'jackpot', amount: 75000000 });
 eq('6/58 four numbers', checkLine('6/58', [5, 12, 23, 34, 1, 2], W).status, 'win');
-eq('6/58 three numbers = 4th prize', checkLine('6/58', [5, 12, 23, 30, 1, 2], W).label, '4th prize (3 numbers)');
+eq('6/58 three numbers = ₱100', checkLine('6/58', [5, 12, 23, 30, 1, 2], W).prize, { kind: 'fixed', amount: 100 });
+eq('6/58 five numbers = share of ₱1.5M', checkLine('6/58', [5, 12, 23, 34, 41, 1], W).prize, { kind: 'pool', amount: 1500000 });
+eq('6/42 three numbers = ₱20', checkLine('6/42', [1, 2, 3, 10, 11, 12], [1, 2, 3, 4, 5, 6]).prize, { kind: 'fixed', amount: 20 });
 eq('6/58 two numbers = lose', checkLine('6/58', [5, 12, 3, 30, 1, 2], W).status, 'lose');
 eq('6/58 hits mask', checkLine('6/58', [5, 1, 23, 2, 3, 4], W).hits, [true, false, true, false, false, false]);
 eq('3D straight', checkLine('3D', [4, 1, 7], [4, 1, 7]).label, 'Straight — exact order');
-eq('3D rambolito', checkLine('3D', [7, 1, 4], [4, 1, 7]).status, 'win');
+eq('3D rambolito 6 (maybe ₱750)', [checkLine('3D', [7, 1, 4], [4, 1, 7]).status, checkLine('3D', [7, 1, 4], [4, 1, 7]).prize.amount], ['maybe', 750]);
+eq('3D rambolito 3 = ₱1,500', checkLine('3D', [2, 1, 2], [1, 2, 2]).prize.amount, 1500);
+eq('3D triple has no rambolito', checkLine('3D', [2, 2, 2], [2, 2, 2]).prize.amount, 4500);
+eq('3D straight = ₱4,500', checkLine('3D', [4, 1, 7], [4, 1, 7]).prize.amount, 4500);
 eq('3D lose', checkLine('3D', [7, 1, 5], [4, 1, 7]).status, 'lose');
 eq('2D straight', checkLine('2D', [12, 25], [12, 25]).status, 'win');
-eq('2D rambolito', checkLine('2D', [25, 12], [12, 25]).label.startsWith('Rambolito'), true);
+eq('2D rambolito (maybe ₱2,000)', [checkLine('2D', [25, 12], [12, 25]).status, checkLine('2D', [25, 12], [12, 25]).prize.amount], ['maybe', 2000]);
+eq('2D straight = ₱4,000', checkLine('2D', [12, 25], [12, 25]).prize.amount, 4000);
 eq('6D jackpot', checkLine('6D', [1, 2, 3, 4, 5, 6], [1, 2, 3, 4, 5, 6]).status, 'win');
-eq('6D last 4 digits', checkLine('6D', [9, 9, 3, 4, 5, 6], [1, 2, 3, 4, 5, 6]).label.startsWith('Last 4'), true);
+eq('6D last 4 digits = ₱4,000', [checkLine('6D', [9, 9, 3, 4, 5, 6], [1, 2, 3, 4, 5, 6]).label, checkLine('6D', [9, 9, 3, 4, 5, 6], [1, 2, 3, 4, 5, 6]).prize.amount], ['Last 4 digits in exact order', 4000]);
+eq('6D first 5 digits = ₱40,000', checkLine('6D', [1, 2, 3, 4, 5, 0], [1, 2, 3, 4, 5, 6]).prize.amount, 40000);
+eq('6D last 2 digits = ₱40', checkLine('6D', [0, 0, 0, 0, 5, 6], [1, 2, 3, 4, 5, 6]).prize.amount, 40);
 eq('6D no match', checkLine('6D', [9, 9, 9, 9, 9, 0], [1, 2, 3, 4, 5, 6]).status, 'lose');
-eq('4D first 3', checkLine('4D', [1, 2, 3, 0], [1, 2, 3, 4]).label.startsWith('First 3'), true);
+eq('4D first 3 does not win', checkLine('4D', [1, 2, 3, 0], [1, 2, 3, 4]).status, 'lose');
+eq('4D last 3 = ₱800', checkLine('4D', [0, 2, 3, 4], [1, 2, 3, 4]).prize.amount, 800);
+eq('4D last 2 = ₱100', checkLine('4D', [0, 0, 3, 4], [1, 2, 3, 4]).prize.amount, 100);
 
 // --- validation ---
 eq('valid line', validateLine('6/42', [1, 2, 3, 4, 5, 42]), null);
@@ -64,6 +74,15 @@ eq('dash date with 4-digit year', findDrawDate('12-05-2026'), '2026-12-05');
 // Sat 2026-12-05 18:00 Manila → 3D latest is 5PM today
 eq('3D 5PM', latestDraw('3D', new Date('2026-12-05T10:00:00Z')), { date: '2026-12-05', time: '5PM' });
 eq('3D early morning → yesterday 9PM', latestDraw('3D', new Date('2026-12-05T01:00:00Z')), { date: '2026-12-04', time: '9PM' });
+
+// --- next draw (Manila = UTC+8) ---
+// Sat 2026-12-12 20:00 Manila → 6/55 (Mon/Wed/Sat) tonight 9PM
+eq('next 6/55 tonight', nextDraw('6/55', new Date('2026-12-12T12:00:00Z')), { date: '2026-12-12', time: '9PM' });
+// Sat 2026-12-12 21:30 Manila → 6/58 (Tue/Fri/Sun) Sunday
+eq('next 6/58 Sunday', nextDraw('6/58', new Date('2026-12-12T13:30:00Z')), { date: '2026-12-13', time: '9PM' });
+// Sat 15:00 Manila → 3D next is 5PM today
+eq('next 3D 5PM', nextDraw('3D', new Date('2026-12-12T07:00:00Z')), { date: '2026-12-12', time: '5PM' });
+eq('next 3D after 9PM → tomorrow 2PM', nextDraw('3D', new Date('2026-12-12T13:30:00Z')), { date: '2026-12-13', time: '2PM' });
 
 // --- outcome ---
 const t = { game: '6/58', date: '2026-12-04', time: '', lines: [[5, 12, 23, 1, 2, 3], [1, 2, 3, 4, 6, 7]] };

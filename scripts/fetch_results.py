@@ -23,6 +23,17 @@ import urllib.request
 
 SOURCE_NAME = "GMA News Online"
 PAGE_URL = "https://www.gmanetwork.com/news/lotto/results-{month}-{day:02d}-{year}/"
+GAME_URL = "https://www.gmanetwork.com/news/lotto/results/{slug}-{month}-{day:02d}-{year}/"
+# Games that have a jackpot, and their page name on GMA.
+JACKPOT_SLUGS = {
+    "6/58": "ultralotto658",
+    "6/55": "grandlotto655",
+    "6/49": "superlotto649",
+    "6/45": "megalotto645",
+    "6/42": "lotto642",
+    "6D": "6dlotto",
+    "4D": "4dlotto",
+}
 USER_AGENT = "LottoCheckerPH/1.0 (personal lotto ticket checker; a few requests per day)"
 KEEP_DAYS = 120
 MANILA = dt.timezone(dt.timedelta(hours=8))
@@ -147,10 +158,27 @@ def results_for(day):
     return found
 
 
+def fetch_jackpot(game, date_iso):
+    """Jackpot amount for one draw, from that game's result page. None if not found."""
+    day = dt.date.fromisoformat(date_iso)
+    url = GAME_URL.format(slug=JACKPOT_SLUGS[game], month=day.strftime("%B").lower(), day=day.day, year=day.year)
+    page = fetch(url)
+    if page is None:
+        return None
+    desc = description_from_page(page) or ""
+    m = re.search(r"Jackpot\s+Prize\s*P\s*([\d,]+(?:\.\d{1,2})?)", desc, re.I)
+    if not m:
+        return None
+    amount = float(m.group(1).replace(",", ""))
+    return amount if amount > 0 else None
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--days", type=int, default=3, help="how many days back to check (including today)")
     ap.add_argument("--out", default="results.json")
+    ap.add_argument("--jackpot-days", type=int, default=None,
+                    help="look up missing jackpots for this many days back (default: same as --days)")
     args = ap.parse_args()
 
     existing = {}
@@ -166,13 +194,33 @@ def main():
         try:
             for r in results_for(day):
                 key = (r["game"], r["date"], r["time"])
-                if existing.get(key) != r:
+                old = existing.get(key)
+                if old and "jackpot" in old and old["numbers"] == r["numbers"]:
+                    r["jackpot"] = old["jackpot"]
+                if old != r:
                     fresh += 1
                 existing[key] = r
         except Exception as e:  # keep going; one bad day shouldn't lose the rest
             print(f"{day}: error {e}", file=sys.stderr)
         if i + 1 < args.days:
             time.sleep(2)  # be polite to the source
+
+    # Jackpot amounts are only on each game's own page; look them up once per draw.
+    jp_days = args.days if args.jackpot_days is None else args.jackpot_days
+    jp_from = (today - dt.timedelta(days=jp_days - 1)).isoformat()
+    for r in sorted(existing.values(), key=lambda r: r["date"], reverse=True):
+        if r["game"] not in JACKPOT_SLUGS or "jackpot" in r or r["date"] < jp_from:
+            continue
+        time.sleep(2)
+        try:
+            amount = fetch_jackpot(r["game"], r["date"])
+        except Exception as e:
+            print(f"{r['date']} {r['game']}: jackpot error {e}", file=sys.stderr)
+            continue
+        if amount:
+            r["jackpot"] = amount
+            fresh += 1
+            print(f"{r['date']} {r['game']}: jackpot {amount:,.2f}")
 
     cutoff = (today - dt.timedelta(days=KEEP_DAYS)).isoformat()
     results = sorted(

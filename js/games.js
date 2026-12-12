@@ -103,53 +103,97 @@ export function validateLine(gameId, nums) {
   return null;
 }
 
-const PICK_TIERS = { 6: 'Jackpot', 5: '2nd prize (5 numbers)', 4: '3rd prize (4 numbers)', 3: '4th prize (3 numbers)' };
+// Prize table (PCSO, effective February 1, 2026). Jackpots grow each draw; the real amount
+// for a draw comes from the results feed. 4- and 5-number prizes in 6-number games are a
+// pool shared equally among everyone who matched that many numbers in the draw.
+export const PRIZES = {
+  '6/58': { jackpotMin: 75000000, 5: 1500000, 4: 1400000, 3: 100 },
+  '6/55': { jackpotMin: 45000000, 5: 1400000, 4: 1300000, 3: 60 },
+  '6/49': { jackpotMin: 25000000, 5: 1300000, 4: 1200000, 3: 50 },
+  '6/45': { jackpotMin: 15000000, 5: 1200000, 4: 1100000, 3: 30 },
+  '6/42': { jackpotMin: 10000000, 5: 1100000, 4: 1000000, 3: 20 },
+  '6D': { jackpotMin: 150000, 5: 40000, 4: 4000, 3: 400, 2: 40 }, // first or last N digits
+  '4D': { jackpotMin: 10000, 3: 800, 2: 100 }, // last N digits only
+  '3D': { straight: 4500, rambolito3: 1500, rambolito6: 750 },
+  '2D': { straight: 4000, rambolito: 2000 },
+};
+export const TAX_THRESHOLD = 10000;
+
+const jackpot = (gameId) => ({ kind: 'jackpot', amount: PRIZES[gameId].jackpotMin });
+const fixed = (amount) => ({ kind: 'fixed', amount });
+const pool = (amount) => ({ kind: 'pool', amount });
 
 // Compare one ticket line with the winning numbers.
-// Returns { status: 'win' | 'maybe' | 'lose', label, hits: boolean[] }
+// Returns { status: 'win' | 'maybe' | 'lose', label, hits: boolean[], count, prize }
+// prize: { kind: 'jackpot' | 'pool' | 'fixed', amount } or null
+//   'maybe' = wins only for a particular bet type (rambolito).
 export function checkLine(gameId, picks, winning) {
   const g = GAMES[gameId];
+  const P = PRIZES[gameId];
 
   if (g.kind === 'pick') {
     const hits = picks.map((n) => winning.includes(n));
     const count = hits.filter(Boolean).length;
-    if (count >= 3) return { status: 'win', label: PICK_TIERS[count], hits, count };
-    return { status: 'lose', label: count === 1 ? '1 number matched' : `${count} numbers matched`, hits, count };
+    if (count === 6) return { status: 'win', label: 'Jackpot — all 6 numbers', hits, count, prize: jackpot(gameId) };
+    if (count >= 3) {
+      return { status: 'win', label: `${count} numbers matched`, hits, count, prize: count === 3 ? fixed(P[3]) : pool(P[count]) };
+    }
+    return { status: 'lose', label: count === 1 ? '1 number matched' : `${count} numbers matched`, hits, count, prize: null };
   }
 
   if (g.kind === 'digits') {
     const n = g.count;
     if (picks.every((d, i) => d === winning[i])) {
-      return { status: 'win', label: 'Jackpot — all digits in exact order', hits: picks.map(() => true), count: n };
+      return { status: 'win', label: 'Jackpot — all digits in exact order', hits: picks.map(() => true), count: n, prize: jackpot(gameId) };
     }
     let fromRight = 0;
     while (fromRight < n && picks[n - 1 - fromRight] === winning[n - 1 - fromRight]) fromRight++;
     let fromLeft = 0;
-    while (fromLeft < n && picks[fromLeft] === winning[fromLeft]) fromLeft++;
-    const best = Math.max(fromLeft, fromRight);
-    const hits = picks.map((_, i) => (fromRight >= fromLeft ? i >= n - fromRight : i < fromLeft));
-    if (best >= 2) {
-      const side = fromRight >= fromLeft ? 'last' : 'first';
-      return {
-        status: 'maybe',
-        label: `${side === 'last' ? 'Last' : 'First'} ${best} digits match in exact order — may qualify for a lower prize`,
-        hits,
-        count: best,
-      };
+    // 4D only pays for the last digits; 6D pays for the first or last digits.
+    if (gameId === '6D') while (fromLeft < n && picks[fromLeft] === winning[fromLeft]) fromLeft++;
+    const useRight = fromRight >= fromLeft;
+    const best = useRight ? fromRight : fromLeft;
+    const hits = picks.map((_, i) => (useRight ? i >= n - fromRight : i < fromLeft));
+    if (P[best]) {
+      return { status: 'win', label: `${useRight ? 'Last' : 'First'} ${best} digits in exact order`, hits, count: best, prize: fixed(P[best]) };
     }
-    return { status: 'lose', label: 'No digits matched in order', hits, count: best };
+    return { status: 'lose', label: 'Not a winning combination', hits, count: best, prize: null };
   }
 
   // order: 3D / 2D
-  const straight = picks.every((d, i) => d === winning[i]);
-  if (straight) return { status: 'win', label: 'Straight — exact order', hits: picks.map(() => true), count: picks.length };
+  const all = picks.map(() => true);
+  if (picks.every((d, i) => d === winning[i])) {
+    return { status: 'win', label: 'Straight — exact order', hits: all, count: picks.length, prize: fixed(P.straight) };
+  }
   const a = [...picks].sort((x, y) => x - y).join(',');
   const b = [...winning].sort((x, y) => x - y).join(',');
+  const distinct = new Set(winning).size;
   if (a === b) {
-    return { status: 'win', label: 'Rambolito — any order (wins only if you played rambolito)', hits: picks.map(() => true), count: picks.length };
+    let amount = null;
+    if (gameId === '3D') amount = distinct === 3 ? P.rambolito6 : distinct === 2 ? P.rambolito3 : null;
+    else amount = distinct === 2 ? P.rambolito : null;
+    if (amount) {
+      return { status: 'maybe', label: 'Same numbers, different order — wins only if you played Rambolito', hits: all, count: picks.length, prize: fixed(amount) };
+    }
   }
   const hits = picks.map((d, i) => d === winning[i]);
-  return { status: 'lose', label: 'Not a winning combination', hits, count: hits.filter(Boolean).length };
+  return { status: 'lose', label: 'Not a winning combination', hits, count: hits.filter(Boolean).length, prize: null };
+}
+
+// Next draw at or after `now`: { date, time } with time '2PM' | '5PM' | '9PM'.
+export function nextDraw(gameId, now = new Date()) {
+  const g = GAMES[gameId];
+  const m = manilaNow(now);
+  const mins = m.getHours() * 60 + m.getMinutes();
+  const slots = g.times ? [[14, '2PM'], [17, '5PM'], [21, '9PM']] : [[21, '9PM']];
+  const d = new Date(m);
+  for (let i = 0; i < 8; i++) {
+    if (g.days.includes(d.getDay())) {
+      for (const [h, label] of slots) if (i > 0 || mins < h * 60) return { date: ymd(d), time: label };
+    }
+    d.setDate(d.getDate() + 1);
+  }
+  return null;
 }
 
 // Overall status for a ticket given the stored results map.

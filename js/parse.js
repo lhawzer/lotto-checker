@@ -1,7 +1,7 @@
 // Turns OCR text from a ticket photo or a results screenshot into structured data.
 // OCR is never perfect, so everything parsed here is shown to the user to confirm.
 
-import { GAMES, pad2 } from './games.js';
+import { GAMES, pad2 } from './games.js?v=5';
 
 const SLASH = '\\s*[\\/|lI1\\\\]\\s*';
 const GAME_PATTERNS = [
