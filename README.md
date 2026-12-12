@@ -16,9 +16,6 @@ Take a photo of the ticket, confirm the numbers it read, and see which lines won
   straight). The jackpot shown is the real amount for that draw. The 4- and 5-number prizes
   are a total that's split among all of that draw's winners, so the app shows them as
   "a share of ₱X".
-- **Draw reminders:** the home screen lists each game's next draw and last jackpot. **Remind
-  me** adds the game's draw schedule to your phone's calendar, with an alert 2 hours before
-  each draw.
 - **My tickets:** saves your tickets with their status (Winner, Possible prize, No win,
   Waiting for results).
 - Works offline after the first scan. Data is stored only on your phone.
@@ -113,7 +110,6 @@ before that command.)
 | `scripts/fetch_results.py` | Collects results from GMA News and writes `results.json` |
 | `.github/workflows/update-results.yml` | Runs the collector after each draw and publishes the app |
 | `results.json` | The latest results and jackpots (updated automatically) |
-| `scripts/make_reminders.py`, `reminders/` | Calendar files with each game's draw schedule |
 | `tests/index.html` | Logic tests in the browser |
 
 ## Ideas
