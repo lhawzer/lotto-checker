@@ -1,12 +1,12 @@
 // Offline support: the app shell is cached on install; the OCR engine from the CDN
 // is cached the first time it is used (its language data caches itself in IndexedDB).
-const VERSION = 'v2';
+const VERSION = 'v3';
 const SHELL = `shell-${VERSION}`;
 const RUNTIME = `runtime-${VERSION}`;
 const SHELL_FILES = [
   './', 'index.html', 'styles.css', 'manifest.webmanifest',
   'js/app.js', 'js/games.js', 'js/parse.js', 'js/ocr.js',
-  'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
+  'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'images/instapay-qr.jpg',
 ];
 
 self.addEventListener('install', (e) => {

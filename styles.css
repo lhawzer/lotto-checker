@@ -207,6 +207,13 @@ details.manual:not([open]) { gap: 0; }
 .day-group:first-of-type { border-top: 0; padding-top: 0; }
 .day-group h4 { margin: 0; font-size: .92rem; color: var(--muted); }
 .src { font-size: .72rem; font-weight: 700; color: var(--muted); border: 1px solid var(--border); border-radius: 99px; padding: 0 7px; margin-left: 6px; vertical-align: 2px; }
+.donate { text-align: center; align-items: center; }
+.donate img {
+  width: 100%; max-width: 240px; height: auto; display: block;
+  background: #fff; border-radius: 12px; padding: 6px; border: 1px solid var(--border);
+}
+.donate .btn { align-self: stretch; }
+.hint { font-size: .85rem; color: var(--muted); }
 .footnote { font-size: .82rem; color: var(--muted); text-align: center; padding: 0 8px; }
 
 /* Tab bar */
