@@ -1,9 +1,9 @@
 import {
   GAMES, GAME_ORDER, latestDraw, isDrawDay, drawDaysText, resultKey, validateLine,
-  ticketOutcome, formatDate, pad2, TAX_THRESHOLD,
-} from './games.js?v=6';
-import { parseTicketText, parseResultsText } from './parse.js?v=6';
-import { recognize, loadImage, thumbnail } from './ocr.js?v=6';
+  ticketOutcome, formatDate, pad2, TAX_THRESHOLD, nextDraw,
+} from './games.js?v=7';
+import { parseTicketText, parseResultsText } from './parse.js?v=7';
+import { recognize, loadImage, thumbnail } from './ocr.js?v=7';
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const LABELS = 'ABCDEFGHIJ';
@@ -673,6 +673,7 @@ function renderAutoStatus() {
 // Re-draw whatever is on screen after results change.
 function refreshViews() {
   renderAutoStatus();
+  renderUpcoming();
   const active = document.querySelector('.view.active').id;
   if (active === 'view-results') renderResults();
   if (active === 'view-tickets') renderTickets();
@@ -686,6 +687,42 @@ $('#autoRefresh').addEventListener('click', () => refreshAutoResults({ quiet: fa
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && Date.now() - auto.lastTry > 5 * 60 * 1000) refreshAutoResults();
 });
+
+// ---------- upcoming draws ----------
+const compactPeso = (n) => '₱' + new Intl.NumberFormat('en-PH', { notation: 'compact', maximumFractionDigits: 1 }).format(n);
+
+function dayLabel(date) {
+  const now = new Date();
+  const m = new Date(now.getTime() + (now.getTimezoneOffset() + 480) * 60000); // Manila wall clock
+  const iso = (x) => `${x.getFullYear()}-${pad2(x.getMonth() + 1)}-${pad2(x.getDate())}`;
+  const tmr = new Date(m);
+  tmr.setDate(tmr.getDate() + 1);
+  if (date === iso(m)) return 'Today';
+  if (date === iso(tmr)) return 'Tomorrow';
+  return formatDate(date).replace(/, \d{4}$/, '');
+}
+
+function lastJackpot(gameId) {
+  let best = null;
+  for (const r of Object.values(state.results)) {
+    if (r.game === gameId && r.jackpot && (!best || r.date > best.date)) best = r;
+  }
+  return best ? best.jackpot : null;
+}
+
+function renderUpcoming() {
+  const rows = GAME_ORDER.map((id) => {
+    const nd = nextDraw(id);
+    const day = nd ? dayLabel(nd.date) : '';
+    const jp = lastJackpot(id);
+    return el('div', { class: 'draw-row' },
+      el('div', { class: 'grow' },
+        el('span', { class: 'title', text: GAMES[id].name }),
+        el('span', { class: `meta when ${day === 'Today' ? 'soon' : ''}`, text: nd ? `${day} · ${nd.time}` : '' })),
+      jp ? el('div', { class: 'jackpot' }, el('span', { class: 'meta', text: 'Last jackpot' }), el('b', { text: compactPeso(jp) })) : null);
+  });
+  $('#upcomingList').replaceChildren(...rows);
+}
 
 // ---------- tickets ----------
 const STATUS_TEXT = { win: 'Winner', maybe: 'Possible prize', lose: 'No win', pending: 'Waiting for results' };
@@ -760,5 +797,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 // ---------- start ----------
 initResultForm();
 updateBadge();
+renderUpcoming();
+setInterval(renderUpcoming, 60 * 1000);
 refreshAutoResults();
 

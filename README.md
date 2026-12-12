@@ -16,6 +16,7 @@ Take a photo of the ticket, confirm the numbers it read, and see which lines won
   straight). The jackpot shown is the real amount for that draw. The 4- and 5-number prizes
   are a total that's split among all of that draw's winners, so the app shows them as
   "a share of ₱X".
+- **Upcoming draws:** the home screen lists each game's next draw and its last jackpot.
 - **My tickets:** saves your tickets with their status (Winner, Possible prize, No win,
   Waiting for results).
 - Works offline after the first scan. Data is stored only on your phone.

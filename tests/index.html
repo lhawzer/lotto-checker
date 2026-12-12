@@ -15,7 +15,7 @@
 <p id="summary">Running…</p>
 <div id="out"></div>
 <script type="module">
-import { checkLine, latestDraw, validateLine, ticketOutcome } from '../js/games.js';
+import { checkLine, latestDraw, nextDraw, validateLine, ticketOutcome } from '../js/games.js';
 import { parseTicketText, parseResultsText, findDrawDate } from '../js/parse.js';
 
 const out = document.getElementById('out');
@@ -74,6 +74,15 @@ eq('dash date with 4-digit year', findDrawDate('12-05-2026'), '2026-12-05');
 // Sat 2026-12-05 18:00 Manila → 3D latest is 5PM today
 eq('3D 5PM', latestDraw('3D', new Date('2026-12-05T10:00:00Z')), { date: '2026-12-05', time: '5PM' });
 eq('3D early morning → yesterday 9PM', latestDraw('3D', new Date('2026-12-05T01:00:00Z')), { date: '2026-12-04', time: '9PM' });
+
+// --- next draw (Manila = UTC+8) ---
+// Sat 2026-12-12 20:00 Manila → 6/55 (Mon/Wed/Sat) tonight 9PM
+eq('next 6/55 tonight', nextDraw('6/55', new Date('2026-12-12T12:00:00Z')), { date: '2026-12-12', time: '9PM' });
+// Sat 2026-12-12 21:30 Manila → 6/58 (Tue/Fri/Sun) Sunday
+eq('next 6/58 Sunday', nextDraw('6/58', new Date('2026-12-12T13:30:00Z')), { date: '2026-12-13', time: '9PM' });
+// Sat 15:00 Manila → 3D next is 5PM today
+eq('next 3D 5PM', nextDraw('3D', new Date('2026-12-12T07:00:00Z')), { date: '2026-12-12', time: '5PM' });
+eq('next 3D after 9PM → tomorrow 2PM', nextDraw('3D', new Date('2026-12-12T13:30:00Z')), { date: '2026-12-13', time: '2PM' });
 
 // --- outcome ---
 const t = { game: '6/58', date: '2026-12-04', time: '', lines: [[5, 12, 23, 1, 2, 3], [1, 2, 3, 4, 6, 7]] };

@@ -14,7 +14,7 @@
   <meta name="apple-mobile-web-app-title" content="Lotto Checker">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="stylesheet" href="styles.css">
-  <script type="module" src="js/app.js?v=6"></script>
+  <script type="module" src="js/app.js?v=7"></script>
 </head>
 <body>
   <header class="topbar">
@@ -88,6 +88,11 @@
         <img src="images/instapay-qr.jpg" alt="InstaPay QR code for donations" width="472" height="452" loading="lazy">
         <a class="btn" href="images/instapay-qr.jpg" download="lotto-checker-donate-qr.jpg">Save QR code</a>
         <p class="hint">Using this phone to pay? Save the QR code, then in your e-wallet or bank app tap <b>Scan QR → Upload from gallery</b>. On iPhone, press and hold the code and choose <b>Save to Photos</b>.</p>
+      </div>
+
+      <div class="card upcoming" id="upcomingCard">
+        <h2>Upcoming draws</h2>
+        <div id="upcomingList" class="list"></div>
       </div>
     </section>
 

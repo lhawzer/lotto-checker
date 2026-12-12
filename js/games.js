@@ -180,6 +180,22 @@ export function checkLine(gameId, picks, winning) {
   return { status: 'lose', label: 'Not a winning combination', hits, count: hits.filter(Boolean).length, prize: null };
 }
 
+// Next draw at or after `now`: { date, time } with time '2PM' | '5PM' | '9PM'.
+export function nextDraw(gameId, now = new Date()) {
+  const g = GAMES[gameId];
+  const m = manilaNow(now);
+  const mins = m.getHours() * 60 + m.getMinutes();
+  const slots = g.times ? [[14, '2PM'], [17, '5PM'], [21, '9PM']] : [[21, '9PM']];
+  const d = new Date(m);
+  for (let i = 0; i < 8; i++) {
+    if (g.days.includes(d.getDay())) {
+      for (const [h, label] of slots) if (i > 0 || mins < h * 60) return { date: ymd(d), time: label };
+    }
+    d.setDate(d.getDate() + 1);
+  }
+  return null;
+}
+
 // Overall status for a ticket given the stored results map.
 export function ticketOutcome(ticket, results) {
   const res = results[resultKey(ticket.game, ticket.date, ticket.time)];
