@@ -1,7 +1,25 @@
 {
- "updated": "2026-12-24T23:15:06+08:00",
+ "updated": "2026-12-25T22:33:34+08:00",
  "source": "GMA News Online",
  "results": [
+  {
+   "game": "2D",
+   "date": "2026-12-25",
+   "time": "5PM",
+   "numbers": [
+    14,
+    18
+   ]
+  },
+  {
+   "game": "2D",
+   "date": "2026-12-25",
+   "time": "2PM",
+   "numbers": [
+    22,
+    30
+   ]
+  },
   {
    "game": "6D",
    "date": "2026-12-24",
