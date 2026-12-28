@@ -1,7 +1,44 @@
 {
- "updated": "2026-12-27T22:20:52+08:00",
+ "updated": "2026-12-28T22:37:46+08:00",
  "source": "GMA News Online",
  "results": [
+  {
+   "game": "2D",
+   "date": "2026-12-28",
+   "time": "9PM",
+   "numbers": [
+    6,
+    15
+   ]
+  },
+  {
+   "game": "2D",
+   "date": "2026-12-28",
+   "time": "5PM",
+   "numbers": [
+    16,
+    16
+   ]
+  },
+  {
+   "game": "3D",
+   "date": "2026-12-28",
+   "time": "2PM",
+   "numbers": [
+    2,
+    4,
+    2
+   ]
+  },
+  {
+   "game": "2D",
+   "date": "2026-12-28",
+   "time": "2PM",
+   "numbers": [
+    30,
+    1
+   ]
+  },
   {
    "game": "6/58",
    "date": "2026-12-27",
